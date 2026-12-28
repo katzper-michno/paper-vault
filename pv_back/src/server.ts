@@ -2,13 +2,15 @@ import express from "express";
 import cors from "cors";
 import { router } from "./router.js";
 import { Legacy } from "./services/legacy.js";
+import { OriginService } from "./services/origin.js";
 
 // Migrate legacy vault entries
 Legacy.migrateLegacyVaultEntries();
 
 const app = express();
 
-app.use(cors({ origin: true, credentials: true }));
+app.use(OriginService.rejectForeignOrigins);
+app.use(cors({ origin: OriginService.allowedOrigins(), credentials: true }));
 app.use(express.json());
 app.use("/api", router);
 

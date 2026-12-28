@@ -3,18 +3,14 @@ import { VaultService } from "./vault.js";
 import { existsSync, renameSync } from "node:fs";
 
 const migrateLegacyVaultEntry = (paper: any) => {
-  // DOI is now used as the ID. If it is missing, the paper is not valid... I'm sorry:(
-  if (Boolean(paper.doi) == false) {
-    return null;
-  }
-
   // There used to be a field "saved", it was removed.
   if (paper.saved) {
     delete paper.saved;
   }
 
-  // Paper ids used to be taken from OpenAlex, now they are sanitized DOI identifiers
-  if ((paper.id as string).startsWith("W")) {
+  // Paper ids used to be taken from OpenAlex, now they are sanitized DOI identifiers.
+  // Papers without a DOI keep the id they have.
+  if (paper.doi && (paper.id as string).startsWith("W")) {
     const oldId: string = paper.id;
     const newId: string = VaultService.convertDOIToId(paper.doi);
 
@@ -33,9 +29,7 @@ const migrateLegacyVaultEntry = (paper: any) => {
 
 const migrateLegacyVaultEntries = () => {
   const oldVault = VaultService.getPapers();
-  VaultService.savePapers(
-    oldVault.map(migrateLegacyVaultEntry).filter(Boolean),
-  );
+  VaultService.savePapers(oldVault.map(migrateLegacyVaultEntry));
 };
 
 export const Legacy = {

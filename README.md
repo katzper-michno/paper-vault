@@ -83,6 +83,8 @@ By default, personal notes and attached files are hidden from read-only visitors
 
 Leaving `READONLY_SECRET` empty (the default) disables read-only mode entirely - everyone gets full access, exactly as before this feature existed.
 
+The backend only accepts browser requests from the local frontend. If you host the frontend at another address, set `ALLOWED_ORIGINS` in the config to that address, e.g. `"https://vault.example.com"` (separate several with commas).
+
 ## 💾 How the vault is stored
 
 It is not much - just a `.json` file with directories for attached files. I think the best way to understand it is to look at the example in `vault_example`.

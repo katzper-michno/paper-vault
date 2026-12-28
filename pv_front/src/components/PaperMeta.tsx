@@ -43,13 +43,15 @@ export const DoiRow: React.FC<{ doi: string }> = ({ doi }) => (
 );
 
 export const HighlightedText = ({ text, query }: { text: string; query: string }) => {
-  const regex = new RegExp(`(${query})`, 'gi');
-  const parts = text.split(regex);
+  // The query is plain text, so characters like "(" must not act as regex syntax.
+  const escapedQuery = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  // Splitting on a capture group puts the matches at the odd indices.
+  const parts = text.split(new RegExp(`(${escapedQuery})`, 'gi'));
 
   const highlightedText = !query
     ? text
     : parts.map((part, index) =>
-        regex.test(part) ? (
+        index % 2 === 1 ? (
           <span key={index} className="highlighted-text">
             {part}
           </span>
