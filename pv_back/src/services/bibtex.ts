@@ -104,6 +104,7 @@ const normalize = (text: string): string =>
     .toLowerCase()
     .replace(/[łøđßæœı]/g, (char) => LETTERS[char])
     .normalize("NFKD")
-    .replace(/[^\p{L}\p{N}]/gu, "");
+    // Greek letters are commands such as \beta in BibTeX, which are gone by now.
+    .replace(/\p{Script=Greek}|[^\p{L}\p{N}]/gu, "");
 
 export const BibTeXService = { parse, normalize };

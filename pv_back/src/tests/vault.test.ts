@@ -84,6 +84,10 @@ test("compares LaTeX accents with plain letters", () => {
     BibTeXService.normalize("Boja{\\'n}czyk, Miko{\\l}aj"),
     BibTeXService.normalize("Bojańczyk Mikołaj"),
   );
+  assert.equal(
+    BibTeXService.normalize("{$\\beta\\eta$}-Equality"),
+    BibTeXService.normalize("βη-Equality"),
+  );
 });
 
 test("finds nothing wrong with a complete entry", () => {
