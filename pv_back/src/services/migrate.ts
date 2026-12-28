@@ -1,5 +1,4 @@
 import { Paper } from "../types.js";
-import { BibTeXService } from "./bibtex.js";
 
 /** The entry format used up to version 0.2. */
 interface OldPaper {

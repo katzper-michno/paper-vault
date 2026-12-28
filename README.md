@@ -39,7 +39,7 @@ sudo apt-get install -y jq
 Currently `paper-vault` is not packaged with any package managers, so you have to use it directly from source.
 
 ```
-git@github.com:katzper-michno/paper-vault.git
+git clone git@github.com:katzper-michno/paper-vault.git
 cd paper-vault
 chmod +x install.sh
 ./install.sh            # installation script should work out-of-the-box
@@ -101,7 +101,7 @@ If you want to host your vault publicly (e.g. on your research page) so others c
 
 Visitors are shown a banner where they can enter the access code. On success, a cookie is stored in their browser so they don't have to re-enter it on every visit, and they get the same full access you have locally.
 
-By default, personal notes and attached files are hidden from read-only visitors. You can opt into showing them with `READONLY_ALLOW_NOTES` and `READONLY_ALLOW_FILES` (set either to `"true"`) - with the latter enabled, read-only visitors can view/download attached files in their own browser.
+By default, personal notes and attached files are hidden from read-only visitors. You can opt into showing them with `READONLY_ALLOW_NOTES` and `READONLY_ALLOW_FILES` (set either to `"true"`) - with the latter enabled, read-only visitors can view/download attached files in their own browser. Open questions left by an LLM are never shown to them.
 
 Leaving `READONLY_SECRET` empty (the default) disables read-only mode entirely - everyone gets full access, exactly as before this feature existed.
 

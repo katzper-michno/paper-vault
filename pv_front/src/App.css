@@ -1127,12 +1127,6 @@
   border-color: var(--note-tx);
 }
 
-.note-edit-btns {
-  display: flex;
-  justify-content: flex-end;
-  gap: 5px;
-}
-
 .note-modal-textarea {
   height: 80px;
 }
