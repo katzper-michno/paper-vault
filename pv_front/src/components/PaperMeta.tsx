@@ -1,46 +1,43 @@
 import React, { useState } from 'react';
-import { PaperUrls } from '../types';
 
-interface LinkProps {
-  urls: PaperUrls;
-}
+const LINK_CLASSES: Record<string, string> = {
+  openalex: 'oa',
+  'semantic scholar': 'ss',
+  arxiv: 'arxiv',
+  'sci-hub': 'sh',
+  'open access pdf': 'oapdf',
+};
 
-export const ExtLinks: React.FC<LinkProps> = ({ urls }) => (
+export const ExtLinks: React.FC<{ links?: Record<string, string> }> = ({ links = {} }) => (
   <div className="ext-links">
-    {urls.openAlex && (
-      <a className="ext-link oa" href={urls.openAlex} target="_blank" rel="noreferrer">
-        ↗ OpenAlex
-      </a>
-    )}
-    {urls.semanticScholar && (
-      <a className="ext-link ss" href={urls.semanticScholar} target="_blank" rel="noreferrer">
-        ↗ Semantic Scholar
-      </a>
-    )}
-    {urls.arxiv && (
-      <a className="ext-link arxiv" href={urls.arxiv} target="_blank" rel="noreferrer">
-        ↗ arXiv
-      </a>
-    )}
-    {urls.sciHub && (
-      <a className="ext-link sh" href={urls.sciHub} target="_blank" rel="noreferrer">
-        ↗ Sci-Hub
-      </a>
-    )}
-    {urls.openAccessPdf && (
-      <a className="ext-link oapdf" href={urls.openAccessPdf} target="_blank" rel="noreferrer">
-        ↗ Open Access PDF
-      </a>
-    )}
+    {Object.entries(links)
+      // An entry edited outside the app may hold anything, so only follow web links.
+      .filter(([, url]) => /^https?:\/\//i.test(url))
+      .map(([label, url]) => (
+        <a
+          key={label}
+          className={`ext-link ${LINK_CLASSES[label.toLowerCase()] ?? ''}`}
+          href={url}
+          target="_blank"
+          rel="noreferrer"
+        >
+          ↗ {label}
+        </a>
+      ))}
   </div>
 );
 
-export const DoiRow: React.FC<{ doi: string }> = ({ doi }) => (
-  <div className="doi-row">
-    <span className="doi-lbl">DOI</span>
-    {doi ?? 'N/A'}
-  </div>
-);
+export const DoiRow: React.FC<{ links?: Record<string, string> }> = ({ links = {} }) => {
+  const doi = Object.entries(links).find(([label]) => label.toLowerCase() === 'doi')?.[1];
+  if (!doi) return null;
+
+  return (
+    <div className="doi-row">
+      <span className="doi-lbl">DOI</span>
+      {doi.replace(/^https?:\/\/(dx\.)?doi\.org\//i, '')}
+    </div>
+  );
+};
 
 export const HighlightedText = ({ text, query }: { text: string; query: string }) => {
   // The query is plain text, so characters like "(" must not act as regex syntax.

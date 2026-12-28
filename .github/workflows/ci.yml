@@ -31,6 +31,9 @@ jobs:
       - name: TypeScript compilation
         run: npm run compile:check
 
+      - name: Tests
+        run: npm test
+
       - name: Prettier check
         run: npm run format:check 
 

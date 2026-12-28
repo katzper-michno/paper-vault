@@ -1,10 +1,8 @@
 import React, { useState, useRef } from 'react';
 import { Paper } from '../types';
 import { ExtLinks, DoiRow, Abstract, HighlightedText, trimToLimit } from './PaperMeta';
-import axios from 'axios';
-import { toast } from 'react-toastify';
 import { FilesRow } from './FilesRow';
-import { copyToClipboard } from '../utils/copy-to-clipboard';
+import { CopyButton } from './CopyButton';
 
 const NOTE_CHAR_LIMIT = 200;
 
@@ -14,6 +12,7 @@ interface PaperCardProps {
   onEdit: (id: string) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
   onUpdateNote: (id: string, note: string | undefined) => Promise<void>;
+  onResolveReview: () => Promise<void>;
   onAddFile: (paperId: string, file: File) => Promise<void>;
   onRemoveFile: (paperId: string, name: string) => Promise<void>;
   onOpenFile: (paperId: string, name: string) => Promise<void>;
@@ -26,24 +25,17 @@ export const PaperCard: React.FC<PaperCardProps> = ({
   onEdit,
   onDelete,
   onUpdateNote,
+  onResolveReview,
   onAddFile,
   onRemoveFile,
   onOpenFile,
   readOnly,
 }) => {
-  const SERVER_HOST = import.meta.env.VITE_BACKEND_BASE_URL;
-
   const [isEdited, setIsEdited] = useState<boolean>(false);
   const [isDeleted, setIsDeleted] = useState<boolean>(false);
   const modifyLock = isEdited || isDeleted;
 
-  const [copiedBibtex, setCopiedBibtex] = useState<boolean>(false);
-  const [fetchingBibtexShow, setFetchingBibtexShow] = useState<boolean>(false);
-  const [bibtexModal, setBibtexModal] = useState<{ open: boolean; content: string }>({
-    open: false,
-    content: '',
-  });
-  const [copiedBibtexModal, setCopiedBibtexModal] = useState<boolean>(false);
+  const [bibtexOpen, setBibtexOpen] = useState<boolean>(false);
 
   const [editingNote, setEditingNote] = useState<boolean>(false);
   const [noteDraft, setNoteDraft] = useState<string>('');
@@ -106,41 +98,6 @@ export const PaperCard: React.FC<PaperCardProps> = ({
     setIsDeleted(false);
   };
 
-  const handleCopyBibtex = () => {
-    try {
-      const s = axios
-        .get<{ bibtex: string }>(`${SERVER_HOST}/papers/${paper.id}/bibtex`)
-        .then((res) => res.data.bibtex);
-      copyToClipboard(s);
-      setCopiedBibtex(true);
-      setTimeout(() => setCopiedBibtex(false), 1500);
-    } catch (err: any) {
-      console.error('Error fetching BibTeX:', err);
-      toast.error(`Error fetching BibTeX: ${err.response?.data.message || err}`);
-    }
-  };
-
-  const handleShowBibtex = async () => {
-    setFetchingBibtexShow(true);
-    try {
-      const res = await axios.get<{ bibtex: string }>(`${SERVER_HOST}/papers/${paper.id}/bibtex`);
-      setBibtexModal({ open: true, content: res.data.bibtex });
-    } catch (err: any) {
-      console.error('Error fetching BibTeX:', err);
-      toast.error(`Error fetching BibTeX: ${err.response?.data.message || err}`);
-    } finally {
-      setFetchingBibtexShow(false);
-    }
-  };
-
-  const handleModalCopy = () => {
-    copyToClipboard(Promise.resolve(bibtexModal.content));
-    setCopiedBibtexModal(true);
-    setTimeout(() => setCopiedBibtexModal(false), 1500);
-  };
-
-  const handleModalClose = () => setBibtexModal((prev) => ({ ...prev, open: false }));
-
   const handleStartEditNote = () => {
     setNoteDraft(paper.note ?? '');
     setEditingNote(true);
@@ -175,16 +132,18 @@ export const PaperCard: React.FC<PaperCardProps> = ({
           </div>
         </div>
         <div className="card-actions">
-          <button
-            disabled={fetchingBibtexShow}
-            onClick={handleShowBibtex}
-            className="act-btn bibtex"
-          >
-            {'Show BibTeX'}
-          </button>
-          <button disabled={copiedBibtex} onClick={handleCopyBibtex} className="act-btn bibtex">
-            {copiedBibtex ? '✓ Copied' : 'Copy BibTeX'}
-          </button>
+          {paper.bibtex && (
+            <>
+              <button onClick={() => setBibtexOpen(true)} className="act-btn bibtex">
+                Show BibTeX
+              </button>
+              <CopyButton
+                className="act-btn bibtex"
+                label="Copy BibTeX"
+                getText={() => paper.bibtex!}
+              />
+            </>
+          )}
           {!readOnly && (
             <button className="act-btn" onClick={handleEdit}>
               {isEdited ? 'Editing...' : 'Edit'}
@@ -200,21 +159,31 @@ export const PaperCard: React.FC<PaperCardProps> = ({
 
       {/* ── Tags ── */}
       <div className="paper-meta">
-        <span className="tag venue">{paper.venue || 'N/A'}</span>
+        {paper.venue && <span className="tag venue">{paper.venue}</span>}
         <span className="tag">{paper.year}</span>
       </div>
 
-      <DoiRow doi={paper.doi} />
+      <DoiRow links={paper.links} />
 
       {/* ── Ext links + "Add note" button ── */}
       <div className="links-row">
-        <ExtLinks urls={paper.urls} />
+        <ExtLinks links={paper.links} />
         {!readOnly && !editingNote && !paper.note && (
           <button className="add-note-btn" onClick={handleStartEditNote}>
             + Add note
           </button>
         )}
       </div>
+
+      {/* ── Open question ── */}
+      {paper.review && !readOnly && (
+        <div className="review-box">
+          <span className="review-text">{paper.review}</span>
+          <button className="act-btn" onClick={onResolveReview} title="Remove this question">
+            Done
+          </button>
+        </div>
+      )}
 
       {/* ── Note (above abstract) ── */}
       {!editingNote && paper.note && (
@@ -259,7 +228,7 @@ export const PaperCard: React.FC<PaperCardProps> = ({
       )}
 
       {/* ── Abstract ── */}
-      <Abstract text={paper.abstract} filterQuery={filterQuery} />
+      {paper.abstract && <Abstract text={paper.abstract} filterQuery={filterQuery} />}
 
       {/* ── Files ── */}
       <FilesRow
@@ -271,28 +240,23 @@ export const PaperCard: React.FC<PaperCardProps> = ({
       />
 
       {/* ── BibTeX modal ── */}
-      <div
-        className={`overlay${bibtexModal.open ? ' open' : ''}`}
-        onClick={(e) => e.target === e.currentTarget && handleModalClose()}
-      >
-        <div className="modal bibtex-modal">
-          <div className="modal-title">BibTeX citation</div>
-          <textarea className="bibtex-textarea" readOnly value={bibtexModal.content} />
-          <div className="mactions">
-            <button className="btn-cancel" type="button" onClick={handleModalClose}>
-              Close
-            </button>
-            <button
-              disabled={copiedBibtexModal}
-              className="btn-save"
-              type="button"
-              onClick={handleModalCopy}
-            >
-              {copiedBibtexModal ? '✓ Copied' : 'Copy'}
-            </button>
+      {bibtexOpen && (
+        <div
+          className="overlay open"
+          onClick={(e) => e.target === e.currentTarget && setBibtexOpen(false)}
+        >
+          <div className="modal bibtex-modal">
+            <div className="modal-title">BibTeX citation</div>
+            <textarea className="bibtex-textarea" readOnly value={paper.bibtex} />
+            <div className="mactions">
+              <button className="btn-cancel" type="button" onClick={() => setBibtexOpen(false)}>
+                Close
+              </button>
+              <CopyButton className="btn-save" label="Copy" getText={() => paper.bibtex!} />
+            </div>
           </div>
         </div>
-      </div>
+      )}
     </div>
   );
 };

@@ -1,3 +1,4 @@
+import React from 'react';
 import { Paper } from '../types';
 import { PaperCard } from './PaperCard';
 
@@ -6,13 +7,15 @@ interface VaultPanelProps {
   searchQuery: string;
   onSearchChange: (q: string) => void;
   filterQuery: string;
-  webPanelOpen: boolean;
-  webLoading: boolean;
-  onWebToggle: () => void;
+  problemCount: number;
+  /** Shown instead of the papers when the vault can't be read. */
+  notice?: React.ReactNode;
+  onCheck: () => void;
   onAddPaper: () => void;
   onEdit: (id: string) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
   onUpdateNote: (id: string, note: string | undefined) => Promise<void>;
+  onResolveReview: (id: string) => Promise<void>;
   onAddFile: (paperId: string, file: File) => Promise<void>;
   onRemoveFile: (paperId: string, name: string) => Promise<void>;
   onOpenFile: (paperId: string, name: string) => Promise<void>;
@@ -24,13 +27,14 @@ export const VaultPanel: React.FC<VaultPanelProps> = ({
   searchQuery,
   onSearchChange,
   filterQuery,
-  webPanelOpen,
-  webLoading,
-  onWebToggle,
+  problemCount,
+  notice,
+  onCheck,
   onAddPaper,
   onEdit,
   onDelete,
   onUpdateNote,
+  onResolveReview,
   onAddFile,
   onRemoveFile,
   onOpenFile,
@@ -41,7 +45,9 @@ export const VaultPanel: React.FC<VaultPanelProps> = ({
         (paper) =>
           paper.title.toLowerCase().includes(filterQuery) ||
           paper.authors.join(', ').toLowerCase().includes(filterQuery) ||
-          paper.abstract.toLowerCase().includes(filterQuery) ||
+          (paper.abstract?.toLowerCase().includes(filterQuery) ?? false) ||
+          (paper.venue?.toLowerCase().includes(filterQuery) ?? false) ||
+          String(paper.year).includes(filterQuery) ||
           (paper.note?.toLowerCase().includes(filterQuery) ?? false)
       )
     : [];
@@ -64,19 +70,8 @@ export const VaultPanel: React.FC<VaultPanelProps> = ({
           </button>
         )}
         {!readOnly && (
-          <button
-            disabled={webLoading}
-            className={`web-toggle-btn${webPanelOpen ? ' active' : ''}`}
-            onClick={onWebToggle}
-          >
-            <span className="dot" />
-            <span>Web search</span>
-            <span
-              className="toggle-arrow"
-              style={{ transform: webPanelOpen ? 'rotate(180deg)' : '' }}
-            >
-              ›
-            </span>
+          <button className="add-paper-btn" onClick={onCheck} title="See what could be fixed">
+            {problemCount > 0 ? `Check (${problemCount})` : 'Check'}
           </button>
         )}
       </div>
@@ -89,13 +84,15 @@ export const VaultPanel: React.FC<VaultPanelProps> = ({
             onEdit={onEdit}
             onDelete={onDelete}
             onUpdateNote={onUpdateNote}
+            onResolveReview={() => onResolveReview(p.id)}
             onAddFile={onAddFile}
             onRemoveFile={onRemoveFile}
             onOpenFile={onOpenFile}
             readOnly={readOnly}
           />
         ))}
-        {filteredSavedPapers.length === 0 && (
+        {notice}
+        {!notice && savedPapers && filteredSavedPapers.length === 0 && (
           <div className="empty-state">No papers match your search.</div>
         )}
       </div>
