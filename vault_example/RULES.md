@@ -41,7 +41,9 @@ Every type also needs `author`, `title` and `year`, and `doi` if it exists.
 
 ## BibTeX style
 
-- The key is the first author's last name and the year, in lower case without accents: `bojanczyk2022`. If it is taken, add b, c and so on.
+- The key of a paper with one author is the last name and the year, in lower case without accents or spaces: `bojanczyk2022`, `maclane1971`.
+- The key of a paper with several authors is the first letter of every author's last name, in the order of the paper, in capitals without accents, and then the year: `BKW2012` for Barto, Kozik and Willard. A last name of several words counts once: Germerie Guizouarn gives `G`.
+- If the key is taken, add b, c and so on: `BK2024b`.
 - Never change the key of an existing entry, because articles may cite it.
 - Give full first names where the paper does, with correct accents.
 - Protect capitals in titles with braces: `{Boolean}`, `{CSP}`.
