@@ -11,7 +11,7 @@
   <img alt="GitHub License" src="https://img.shields.io/github/license/katzper-michno/paper-vault?style=flat-square&color=red"/>
 </p>
 
-<p align="center"><b>A local database of research papers integrated with <a href="https://arxiv.org/">arXiv</a>, <a href="https://openalex.org/">OpenAlex</a>, <a href="https://www.semanticscholar.org/">Semantic Scholar</a> and <a href="https://sci-hub.pl/">Sci-Hub</a></b></p>
+<p align="center"><b>A local database of research papers, maintained with the LLM of your choice</b></p>
 
 &nbsp;
 
@@ -39,7 +39,7 @@ sudo apt-get install -y jq
 Currently `paper-vault` is not packaged with any package managers, so you have to use it directly from source.
 
 ```
-git@github.com:katzper-michno/paper-vault.git
+git clone git@github.com:katzper-michno/paper-vault.git
 cd paper-vault
 chmod +x install.sh
 ./install.sh            # installation script should work out-of-the-box
@@ -58,8 +58,6 @@ The installation script should create a basic configuration file in `~/.config/p
 {
   "BACKEND_PORT": "3001",
   "FRONTEND_PORT": "5173",
-  "OPEN_ALEX_API_KEY": "",
-  "SEMANTIC_SCHOLAR_API_KEY": "",
   "VAULT_PATH": "/path/to/cloned/repository/vault_example",
   "READONLY_SECRET": "",
   "READONLY_ALLOW_NOTES": "false",
@@ -67,25 +65,57 @@ The installation script should create a basic configuration file in `~/.config/p
 }
 ```
 
-The `OPEN_ALEX_API_KEY` stores your private key to OpenAlex API. **It is not necessary**, but the "web search" functionality of `paper-vault` might be limited without it. Moreover, you can generate the key for free, and **you don't have to send any emails to do it!** - you just have to create an account on [OpenAlex](https://openalex.org/). Check out [official OpenAlex docs](https://developers.openalex.org/guides/authentication#getting-an-api-key) for more information.
+The `VAULT_PATH` stores the path to... your vault. By default, it will be set to an example vault in `vault_example`, but you are free to create your own vault anywhere on your machine.
 
-Similarly with `SEMANTIC_SCHOLAR_API_KEY`, although, it this case, the key is rather required, otherwise the "web search" functionality will just not use Semantic Scholar as a backend. Also, the key application is a bit more of a hustle, you actually have to fill a form on [Semantic Scholar API-KEY form](https://www.semanticscholar.org/product/api#api-key-form) to receive it.
+## 🤖 Adding papers with an LLM
 
-Next, the `VAULT_PATH` stores the path to... your vault. By default, it will be set to an example vault in `vault_example`, but you are free to create your own vault anywhere on your machine.
+A vault explains itself to any LLM. Next to `vault.json` there are two files:
+
+- `AGENTS.md` describes the vault and how to change it. The app keeps it up to date.
+- `RULES.md` says what a good entry and a good citation look like. It is yours to edit.
+
+If your LLM can work with files on your computer (Claude Code, Codex, a local model in an agent, ...), tell it something like:
+
+> Read /path/to/vault/AGENTS.md and follow it. Then add "On the power of unique 2-prover 1-round games" to the vault.
+
+The **+ Add** button in the app writes this prompt for you. For a chat that can't reach your files it writes a longer prompt with the rules included, and you paste the reply back into the app.
+
+To keep the vault consistent, ask your LLM to check it now and then, or have it do so on a schedule. The **Check** button lists what can be found without an LLM and gives you a prompt for the rest.
+
+These commands work on the vault from a terminal, for you and for your LLM:
+
+```bash
+pv check                    # list all problems in the vault
+pv list                     # list ids, years and titles
+pv show <id>                # print one entry
+pv add <file.json>          # add an entry
+pv update <id> <file.json>  # change the given fields of an entry
+pv migrate                  # convert a vault from the old format
+```
+
+If `pv` starts the app instead, run `install.sh` again to update the command.
 
 ## 🔒 Read-only mode
 
-If you want to host your vault publicly (e.g. on your research page) so others can browse and search it without being able to change anything, set `READONLY_SECRET` to a private string of your choosing. Once set, anyone visiting the frontend without the right access code only gets read/search access - all write actions (adding, editing, deleting, attaching files) and the web search panel are hidden and, more importantly, rejected by the backend even if someone tries to call the API directly.
+If you want to host your vault publicly (e.g. on your research page) so others can browse and search it without being able to change anything, set `READONLY_SECRET` to a private string of your choosing. Once set, anyone visiting the frontend without the right access code only gets read/search access - all write actions (adding, editing, deleting, attaching files) are hidden and, more importantly, rejected by the backend even if someone tries to call the API directly.
 
 Visitors are shown a banner where they can enter the access code. On success, a cookie is stored in their browser so they don't have to re-enter it on every visit, and they get the same full access you have locally.
 
-By default, personal notes and attached files are hidden from read-only visitors. You can opt into showing them with `READONLY_ALLOW_NOTES` and `READONLY_ALLOW_FILES` (set either to `"true"`) - with the latter enabled, read-only visitors can view/download attached files in their own browser.
+By default, personal notes and attached files are hidden from read-only visitors. You can opt into showing them with `READONLY_ALLOW_NOTES` and `READONLY_ALLOW_FILES` (set either to `"true"`) - with the latter enabled, read-only visitors can view/download attached files in their own browser. Open questions left by an LLM are never shown to them.
 
 Leaving `READONLY_SECRET` empty (the default) disables read-only mode entirely - everyone gets full access, exactly as before this feature existed.
 
+The backend only accepts browser requests from the local frontend. If you host the frontend at another address, set `ALLOWED_ORIGINS` in the config to that address, e.g. `"https://vault.example.com"` (separate several with commas).
+
 ## 💾 How the vault is stored
 
-It is not much - just a `.json` file with directories for attached files. I think the best way to understand it is to look at the example in `vault_example`.
+It is not much - just a `.json` file with directories for attached files. I think the best way to understand it is to look at the example in `vault_example`. The fields of an entry are described in [`AGENTS.md`](vault_template/AGENTS.md).
+
+Only a title, authors and a year are required. The BibTeX is stored as text and exported exactly as it is.
+
+Before each change the app copies `vault.json` to `.backups` in the vault, and keeps the last 50 copies.
+
+Vaults made with version 0.2 or older have to be converted once. The app offers to do it when you open such a vault.
 
 ## 🤝 Feedback and contribution
 

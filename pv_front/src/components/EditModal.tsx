@@ -1,5 +1,5 @@
 import React, { FormEvent, useEffect, useState } from 'react';
-import { Paper, EditFormValues, PublicationType } from '../types';
+import { Paper, PaperFields } from '../types';
 
 const CURRENT_YEAR = new Date().getFullYear();
 
@@ -7,7 +7,7 @@ interface EditModalProps {
   open: boolean;
   paper?: Paper | null;
   onClose: () => void;
-  onSave: (id: string | null, values: EditFormValues) => Promise<void>;
+  onSave: (id: string | null, values: PaperFields) => Promise<void>;
 }
 
 type Draft = {
@@ -15,18 +15,8 @@ type Draft = {
   authors: string[];
   venue: string;
   year: string;
-  doi: string;
-  urls: {
-    openAlex: string;
-    semanticScholar: string;
-    arxiv: string;
-    sciHub: string;
-    openAccessPdf: string;
-  };
-  volume: string;
-  issue: string;
-  pages: string;
-  publicationType: PublicationType | '';
+  bibtex: string;
+  links: [label: string, url: string][];
   abstract: string;
   note: string;
 };
@@ -36,18 +26,11 @@ const EMPTY_DRAFT: Draft = {
   authors: [''],
   venue: '',
   year: String(CURRENT_YEAR),
-  doi: '',
-  urls: {
-    openAlex: '',
-    semanticScholar: '',
-    arxiv: '',
-    sciHub: '',
-    openAccessPdf: '',
-  },
-  volume: '',
-  issue: '',
-  pages: '',
-  publicationType: '',
+  bibtex: '',
+  links: [
+    ['DOI', ''],
+    ['arXiv', ''],
+  ],
   abstract: '',
   note: '',
 };
@@ -55,23 +38,21 @@ const EMPTY_DRAFT: Draft = {
 const draftFromPaper = (paper: Paper): Draft => ({
   title: paper.title,
   authors: paper.authors.length > 0 ? paper.authors : [''],
-  venue: paper.venue,
+  venue: paper.venue ?? '',
   year: String(paper.year),
-  doi: paper.doi,
-  urls: {
-    openAlex: paper.urls.openAlex ?? '',
-    semanticScholar: paper.urls.semanticScholar ?? '',
-    arxiv: paper.urls.arxiv ?? '',
-    sciHub: paper.urls.sciHub ?? '',
-    openAccessPdf: paper.urls.openAccessPdf ?? '',
-  },
-  volume: paper.volume ?? '',
-  issue: paper.issue ?? '',
-  pages: paper.pages ?? '',
-  publicationType: paper.publicationType ?? '',
-  abstract: paper.abstract,
+  bibtex: paper.bibtex ?? '',
+  links: Object.entries(paper.links ?? {}),
+  abstract: paper.abstract ?? '',
   note: paper.note ?? '',
 });
+
+/** Accepts a bare DOI or arXiv id as well as a URL. */
+const toUrl = (value: string): string => {
+  const text = value.trim();
+  if (/^10\.\d+\//.test(text)) return `https://doi.org/${text}`;
+  if (/^\d{4}\.\d{4,5}(v\d+)?$/.test(text)) return `https://arxiv.org/abs/${text}`;
+  return /^[a-z]+:/i.test(text) ? text : `https://${text}`;
+};
 
 export const EditModal: React.FC<EditModalProps> = ({ open, paper, onClose, onSave }) => {
   const isEdit = !!paper;
@@ -90,8 +71,11 @@ export const EditModal: React.FC<EditModalProps> = ({ open, paper, onClose, onSa
   const set = <K extends keyof Draft>(field: K, value: Draft[K]) =>
     setDraft((prev: Draft) => ({ ...prev, [field]: value }));
 
-  const setUrl = (key: keyof Draft['urls'], value: string) =>
-    setDraft((prev: Draft) => ({ ...prev, urls: { ...prev.urls, [key]: value } }));
+  const setLink = (index: number, link: [string, string]) =>
+    set(
+      'links',
+      draft.links.map((old, i) => (i === index ? link : old))
+    );
 
   const setAuthor = (index: number, value: string) => {
     const next = [...draft.authors];
@@ -110,25 +94,20 @@ export const EditModal: React.FC<EditModalProps> = ({ open, paper, onClose, onSa
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
-    const clean: EditFormValues = {
-      title: draft.title,
-      authors: draft.authors.filter((a) => a.trim() !== ''),
-      venue: draft.venue,
+    // Empty optional fields are sent as they are, which removes them.
+    const clean: PaperFields = {
+      title: draft.title.trim(),
+      authors: draft.authors.map((a) => a.trim()).filter(Boolean),
+      venue: draft.venue.trim(),
       year: Number(draft.year),
-      doi: draft.doi,
-      urls: {
-        openAlex: draft.urls.openAlex || undefined,
-        semanticScholar: draft.urls.semanticScholar || undefined,
-        arxiv: draft.urls.arxiv || undefined,
-        sciHub: draft.urls.sciHub || undefined,
-        openAccessPdf: draft.urls.openAccessPdf || undefined,
-      },
-      volume: draft.volume || undefined,
-      issue: draft.issue || undefined,
-      pages: draft.pages || undefined,
-      publicationType: draft.publicationType || undefined,
-      abstract: draft.abstract,
-      note: draft.note.trim() || undefined,
+      bibtex: draft.bibtex.trim(),
+      links: Object.fromEntries(
+        draft.links
+          .filter(([label, url]) => label.trim() && url.trim())
+          .map(([label, url]) => [label.trim(), toUrl(url)])
+      ),
+      abstract: draft.abstract.trim(),
+      note: draft.note.trim(),
     };
 
     setSubmitted(true);
@@ -200,103 +179,52 @@ export const EditModal: React.FC<EditModalProps> = ({ open, paper, onClose, onSa
               </div>
             </div>
 
-            <div className="mrow">
-              <div className="mfield">
-                <div className="mlabel">Publication type</div>
-                <select
-                  value={draft.publicationType}
-                  onChange={(e) =>
-                    set('publicationType', e.target.value as Draft['publicationType'])
+            <div className="mlabel">Links</div>
+            {draft.links.map(([label, url], i) => (
+              <div key={i} className="mrow">
+                <div className="mfield link-label">
+                  <input
+                    placeholder="Label"
+                    value={label}
+                    onChange={(e) => setLink(i, [e.target.value, url])}
+                  />
+                </div>
+                <div className="mfield">
+                  <input
+                    placeholder="https://..."
+                    value={url}
+                    onChange={(e) => setLink(i, [label, e.target.value])}
+                  />
+                </div>
+                <button
+                  type="button"
+                  className="mbtn-del-author"
+                  onClick={() =>
+                    set(
+                      'links',
+                      draft.links.filter((_, j) => j !== i)
+                    )
                   }
                 >
-                  <option value="">Unspecified</option>
-                  <option value="article">Article</option>
-                  <option value="inproceedings">In proceedings</option>
-                  <option value="misc">Misc</option>
-                </select>
+                  ×
+                </button>
               </div>
-
-              <div className="mfield">
-                <div className="mlabel">DOI</div>
-                <input
-                  value={draft.doi}
-                  onChange={(e) => set('doi', e.target.value)}
-                  placeholder="10.xxxx/xxxxx"
-                />
-              </div>
-            </div>
-
-            <div className="mrow">
-              <div className="mfield">
-                <div className="mlabel">Volume</div>
-                <input
-                  value={draft.volume}
-                  onChange={(e) => set('volume', e.target.value)}
-                  placeholder="Volume"
-                />
-              </div>
-
-              <div className="mfield">
-                <div className="mlabel">Issue</div>
-                <input
-                  value={draft.issue}
-                  onChange={(e) => set('issue', e.target.value)}
-                  placeholder="Issue"
-                />
-              </div>
-
-              <div className="mfield">
-                <div className="mlabel">Pages</div>
-                <input
-                  value={draft.pages}
-                  onChange={(e) => set('pages', e.target.value)}
-                  placeholder="e.g. 12-34"
-                />
-              </div>
-            </div>
+            ))}
+            <button
+              type="button"
+              className="mbtn-add-author"
+              onClick={() => set('links', [...draft.links, ['', '']])}
+            >
+              + Add link
+            </button>
 
             <div className="mfield">
-              <div className="mlabel">OpenAlex</div>
-              <input
-                value={draft.urls.openAlex}
-                onChange={(e) => setUrl('openAlex', e.target.value)}
-                placeholder="openalex.org/works/:oa_id"
-              />
-            </div>
-
-            <div className="mfield">
-              <div className="mlabel">Semantic Scholar</div>
-              <input
-                value={draft.urls.semanticScholar}
-                onChange={(e) => setUrl('semanticScholar', e.target.value)}
-                placeholder="semanticscholar.org/paper/:ss_id"
-              />
-            </div>
-
-            <div className="mfield">
-              <div className="mlabel">arXiv</div>
-              <input
-                value={draft.urls.arxiv}
-                onChange={(e) => setUrl('arxiv', e.target.value)}
-                placeholder="arxiv.org/abs/:arxiv_id"
-              />
-            </div>
-
-            <div className="mfield">
-              <div className="mlabel">Sci-Hub</div>
-              <input
-                value={draft.urls.sciHub}
-                onChange={(e) => setUrl('sciHub', e.target.value)}
-                placeholder="sci-hub.pl/:sh_id"
-              />
-            </div>
-
-            <div className="mfield">
-              <div className="mlabel">Open Access PDF</div>
-              <input
-                value={draft.urls.openAccessPdf}
-                onChange={(e) => setUrl('openAccessPdf', e.target.value)}
-                placeholder="https://.../paper.pdf"
+              <div className="mlabel">BibTeX</div>
+              <textarea
+                className="mono bibtex-field"
+                value={draft.bibtex}
+                onChange={(e) => set('bibtex', e.target.value)}
+                placeholder="@article{key2002, ...}"
               />
             </div>
 

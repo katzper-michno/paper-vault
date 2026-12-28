@@ -52,7 +52,6 @@ load_config() {
         value=$(echo "$value" | tr -d '"' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
         if [ -n "$key" ] && [ -n "$value" ]; then
             export "$key=$value"
-            print_status "  Set $key=$value"
         fi
     done < <(jq -r 'to_entries[] | "\(.key)=\(.value)"' "$CONFIG_FILE")
 
@@ -187,6 +186,27 @@ cleanup() {
     print_success "Shutdown complete"
     exit 0
 }
+
+# Function to run a vault command (e.g. "pv check") instead of the app
+run_vault_command() {
+    load_config > /dev/null
+
+    # Compile first if the backend was never built or has changed since
+    local cli="$BACKEND_DIR/dist/src/cli.js"
+    if [ ! -f "$cli" ] || [ -n "$(find "$BACKEND_DIR/src" -newer "$cli" -name '*.ts' | head -n 1)" ]; then
+        if ! (cd "$BACKEND_DIR" && npm install && npm run compile) >&2; then
+            print_error "Could not build the backend" >&2
+            exit 1
+        fi
+    fi
+
+    node "$cli" "$@"
+    exit $?
+}
+
+if [ $# -gt 0 ]; then
+    run_vault_command "$@"
+fi
 
 # Set up trap for cleanup on script exit
 trap cleanup SIGINT SIGTERM EXIT

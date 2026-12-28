@@ -15,16 +15,10 @@ router.get("/auth/status", AuthService.status);
 router.post("/auth/unlock", AuthService.unlock);
 router.post("/auth/lock", AuthService.lock);
 
-// Search for papers in the web (disabled in read-only mode)
-router.get("/search", AuthService.requireAuth, Controller.search);
-
-// Look up a single paper by DOI (or arXiv id/URL) (disabled in read-only mode)
-router.get("/lookup", AuthService.requireAuth, Controller.lookupByDoi);
-
 // Typical vault CRUD
 router.get("/papers", Controller.getPapers);
 router.post("/papers", AuthService.requireAuth, Controller.addPaper);
-router.put("/papers/:id", AuthService.requireAuth, Controller.updatePaper);
+router.patch("/papers/:id", AuthService.requireAuth, Controller.updatePaper);
 router.delete("/papers/:id", AuthService.requireAuth, Controller.deletePaper);
 router.post(
   "/papers/undo-delete",
@@ -32,8 +26,14 @@ router.post(
   Controller.undoDelete,
 );
 
-// Generate BibTeX
-router.get("/papers/:id/bibtex", Controller.generateBibTeX);
+// Problems found in the vault
+router.get("/check", AuthService.requireAuth, Controller.check);
+
+// The instructions that an LLM needs to maintain the vault
+router.get("/instructions", AuthService.requireAuth, Controller.instructions);
+
+// Convert a vault from the old format
+router.post("/migrate", AuthService.requireAuth, Controller.migrate);
 
 // Attached files.
 router.post(
